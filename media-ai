@@ -1,0 +1,11 @@
+#!/bin/zsh
+set -euo pipefail
+ROOT="/Volumes/LocalMediaAI/local-media-ai"
+if [ ! -d "$ROOT" ]; then
+  echo "Том LocalMediaAI не смонтирован. Запустите: /Volumes/1_8\\ T/start-local-media-ai.sh" >&2
+  exit 1
+fi
+# shellcheck disable=SC1091
+source "$ROOT/env.sh"
+cd "$ROOT"
+exec python -m app.cli "$@"

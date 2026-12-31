@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local Media AI</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Local Media AI</h1>
+        <p>Локальная студия для фото и видео. Слева референс, справа результат. Модели лежат на диске 1_8 T.</p>
+      </div>
+    </header>
+
+    <section class="models-bar card">
+      <h2>Модели и LoRA</h2>
+      <div class="models-grid">
+        <div class="field">
+          <label for="model-text">Текстовая модель</label>
+          <select id="model-text"></select>
+        </div>
+        <div class="field">
+          <label for="model-vision">Модель зрения</label>
+          <select id="model-vision"></select>
+        </div>
+        <div class="field">
+          <label for="model-image">Генератор фото</label>
+          <select id="model-image"></select>
+        </div>
+        <div class="field">
+          <label for="model-whisper">Распознавание речи</label>
+          <select id="model-whisper"></select>
+        </div>
+      </div>
+      <div class="lora-grid">
+        <div class="field">
+          <label for="lora-media">LoRA генератора</label>
+          <select id="lora-media"></select>
+          <div class="scale-row">
+            <span>Сила</span>
+            <input id="lora-media-scale" type="range" min="0" max="1.5" step="0.05" value="0.8" />
+            <span id="lora-media-scale-val">0.80</span>
+          </div>
+          <p class="empty-lora" id="lora-media-empty"></p>
+        </div>
+        <div class="field">
+          <label for="lora-text">LoRA текстовой модели</label>
+          <select id="lora-text"></select>
+          <div class="scale-row">
+            <span>Сила</span>
+            <input id="lora-text-scale" type="range" min="0" max="1.5" step="0.05" value="1" />
+            <span id="lora-text-scale-val">1.00</span>
+          </div>
+          <p class="empty-lora" id="lora-text-empty"></p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="models-refresh">Обновить список</button>
+      </div>
+      <p class="status-line" id="model-status">Загружаю список моделей…</p>
+    </section>
+
+    <nav class="tabs">
+      <button type="button" data-tab="analyze" class="active">Анализ</button>
+      <button type="button" data-tab="generate">Генерация фото</button>
+      <button type="button" data-tab="video">Генерация видео</button>
+      <button type="button" data-tab="process">Обработка</button>
+      <button type="button" data-tab="montage">Монтаж</button>
+      <button type="button" data-tab="prompts">Промпты</button>
+      <button type="button" data-tab="chat">Чат</button>
+    </nav>
+
+    <section id="analyze" class="panel active">
+      <form class="panel-card" data-api="/api/analyze">
+        <h2>Описать, спросить, прочитать, расшифровать</h2>
+        <p class="muted hint">Можно взять файл из левого окна референса.</p>
+        <label>Или выбрать другой файл</label>
+        <input name="file" type="file" accept="image/*,video/*,audio/*" />
+        <label>Что сделать</label>
+        <select name="mode">
+          <option value="describe">Описать</option>
+          <option value="ask">Ответить на вопрос по фото</option>
+          <option value="ocr">Прочитать текст на фото</option>
+          <option value="describe-only">Видео: только кадры, без расшифровки речи</option>
+        </select>
+        <label>Вопрос или своя формулировка (необязательно)</label>
+        <textarea name="prompt" placeholder="Например: что написано на вывеске?"></textarea>
+        <label>Язык речи (необязательно)</label>
+        <input name="language" type="text" placeholder="ru или en" />
+        <button type="submit">Запустить</button>
+      </form>
+    </section>
+
+    <section id="generate" class="panel">
+      <form class="panel-card" data-api="/api/generate" id="form-generate">
+        <h2>Текст → фото</h2>
+        <p class="muted">Stable Diffusion, локально. Английский запрос обычно даёт лучший результат. Выбранная LoRA генератора применяется здесь и в перерисовке.</p>
+        <label>Запрос</label>
+        <textarea name="prompt" required placeholder="a red apple on a wooden table, photo"></textarea>
+        <button type="button" class="open-helper secondary" data-kind="photo">Помочь с промптом</button>
+        <label>Негативный запрос (необязательно)</label>
+        <input name="negative" type="text" placeholder="blurry, low quality" />
+        <div class="row">
+          <div>
+            <label>Шаги</label>
+            <input name="steps" type="number" value="20" min="8" max="40" />
+          </div>
+          <div>
+            <label>Seed (необязательно)</label>
+            <input name="seed" type="number" />
+          </div>
+        </div>
+        <button type="submit">Сгенерировать фото</button>
+      </form>
+      <form class="panel-card" data-api="/api/img2img" id="form-img2img">
+        <h2>Фото + текст → новое фото</h2>
+        <p class="muted hint">Исходник берётся из окна референса, если не выбрать другой файл.</p>
+        <label>Другое исходное фото</label>
+        <input name="file" type="file" accept="image/*" />
+        <label>Запрос</label>
+        <textarea name="prompt" required placeholder="oil painting of the same scene"></textarea>
+        <button type="button" class="open-helper secondary" data-kind="img2img">Помочь с промптом</button>
+        <label>Сила изменения 0.1–0.9</label>
+        <input name="strength" type="number" value="0.55" min="0.1" max="0.9" step="0.05" />
+        <button type="submit">Перерисовать</button>
+      </form>
+    </section>
+
+    <section id="video" class="panel">
+      <form class="panel-card" data-api="/api/video-gen" id="form-video">
+        <h2>Текст → короткий ролик</h2>
+        <p class="muted">На 8 ГБ нейросеть видео не запускается. Программа рисует несколько кадров и собирает ролик с плавным наездом.</p>
+        <label>Запрос</label>
+        <textarea name="prompt" required placeholder="a quiet lake at sunrise, cinematic"></textarea>
+        <button type="button" class="open-helper secondary" data-kind="video">Помочь с промптом</button>
+        <div class="row">
+          <div>
+            <label>Число кадров</label>
+            <input name="keyframes" type="number" value="2" min="1" max="4" />
+          </div>
+          <div>
+            <label>Секунд на кадр</label>
+            <input name="seconds" type="number" value="2.5" min="1" max="6" step="0.5" />
+          </div>
+        </div>
+        <button type="submit">Собрать ролик</button>
+      </form>
+      <form class="panel-card" data-api="/api/img2vid">
+        <h2>Фото → короткий ролик</h2>
+        <p class="muted hint">Фото берётся из окна референса, если не выбрать другое.</p>
+        <label>Другое фото</label>
+        <input name="file" type="file" accept="image/*" />
+        <label>Длительность, сек</label>
+        <input name="seconds" type="number" value="4" min="1" max="12" />
+        <button type="submit">Сделать клип</button>
+      </form>
+    </section>
+
+    <section id="process" class="panel">
+      <form class="panel-card" data-api="/api/process">
+        <h2>Обработка фото и видео</h2>
+        <p class="muted hint">Файл берётся из окна референса, если не выбрать другой.</p>
+        <label>Другой файл</label>
+        <input name="file" type="file" accept="image/*,video/*,audio/*" />
+        <label>Операция</label>
+        <select name="op">
+          <option value="resize">Изменить размер</option>
+          <option value="crop">Обрезать</option>
+          <option value="convert">Конвертировать</option>
+          <option value="compress">Сжать</option>
+          <option value="frames">Извлечь кадры</option>
+          <option value="audio">Извлечь звук</option>
+          <option value="adjust">Яркость / контраст</option>
+          <option value="upscale">Увеличить (Lanczos)</option>
+          <option value="bg-remove">Удалить фон</option>
+        </select>
+        <div class="row">
+          <div><label>Ширина</label><input name="width" type="number" placeholder="1280" /></div>
+          <div><label>Высота</label><input name="height" type="number" placeholder="720" /></div>
+          <div><label>X обрезки</label><input name="x" type="number" value="0" /></div>
+          <div><label>Y обрезки</label><input name="y" type="number" value="0" /></div>
+          <div><label>Формат</label><input name="format" type="text" placeholder="jpg или mp4" /></div>
+          <div><label>Качество / CRF</label><input name="quality" type="number" value="28" /></div>
+          <div><label>Яркость</label><input name="brightness" type="number" value="1.0" step="0.1" /></div>
+          <div><label>Контраст</label><input name="contrast" type="number" value="1.0" step="0.1" /></div>
+          <div><label>Поворот</label><input name="rotate" type="number" value="0" /></div>
+          <div><label>Масштаб</label><input name="scale" type="number" value="2" step="0.5" /></div>
+        </div>
+        <label><input name="grayscale" type="checkbox" /> Чёрно-белое</label>
+        <button type="submit">Обработать</button>
+      </form>
+    </section>
+
+    <section id="montage" class="panel">
+      <form class="panel-card" data-api="/api/montage">
+        <h2>Монтаж</h2>
+        <p class="muted">Выберите несколько клипов или фото. Можно добавить звук и титр. На выходе будет mp4.</p>
+        <label>Клипы по порядку</label>
+        <input name="files" type="file" accept="video/*,image/*" multiple required />
+        <label>Звук (необязательно)</label>
+        <input name="audio" type="file" accept="audio/*,video/*" />
+        <label>Титр (необязательно)</label>
+        <input name="title" type="text" placeholder="Мой ролик" />
+        <label>Переход, сек</label>
+        <input name="transition" type="number" value="0.4" min="0" max="2" step="0.1" />
+        <button type="submit">Смонтировать</button>
+      </form>
+    </section>
+
+    <section id="prompts" class="panel">
+      <div class="panel-card">
+        <h2>Локальная текстовая модель</h2>
+        <p class="muted hint">Выбранная uncensored-модель помогает писать промпты и отвечает на вопросы. Можно писать по-русски: модель вернёт английский запрос для генератора.</p>
+        <label>Сообщение</label>
+        <textarea id="chat-message" placeholder="Например: придумай промпт для ночного города после дождя"></textarea>
+        <div class="actions">
+          <button type="button" id="chat-send">Спросить</button>
+          <button type="button" class="secondary" id="chat-clear">Очистить чат</button>
+        </div>
+        <div id="page-chat-log" style="margin-top:12px;">Чат пока пуст.</div>
+      </div>
+    </section>
+
+    <section id="chat" class="panel">
+      <div class="panel-card agent-panel">
+        <h2>Чат-агент</h2>
+        <p class="muted hint">Можно писать код, искать в интернете, разбирать файлы проекта, читать cookies.txt и JSON cookie, смотреть код элемента страницы, учиться новым навыкам, а также описывать, расшифровывать и обрабатывать медиа. Файлы добавляются кнопкой или перетаскиванием на эту вкладку.</p>
+        <div id="agent-log"></div>
+        <div class="files" id="agent-files"></div>
+        <textarea id="agent-message" placeholder="Например: научись проводить код ревью на C++, затем сделай ревью файла"></textarea>
+        <div class="row agent-actions">
+          <input id="agent-picker" type="file" accept="image/*,video/*,audio/*,.cpp,.cc,.cxx,.c,.h,.hpp,.hh,.py,.txt,.md,.js,.ts,.json,.html,.htm,.css,.cookies" multiple hidden />
+          <button type="button" class="secondary" id="agent-attach">Добавить файлы</button>
+          <button type="button" class="secondary" id="agent-clear">Очистить</button>
+          <button type="button" id="agent-send">Отправить</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="media-pane" id="ref-pane">
+        <h2>Референс</h2>
+        <p class="muted hint">Перетащите фото, видео или аудио сюда. Этот файл пойдёт в анализ, обработку и перерисовку.</p>
+        <div class="drop" id="ref-drop">
+          <div class="empty" id="ref-empty">Нет референса.<br />Нажмите или перетащите файл.</div>
+        </div>
+        <input id="ref-input" type="file" accept="image/*,video/*,audio/*" hidden />
+        <div class="meta" id="ref-meta"></div>
+        <div class="actions">
+          <button type="button" id="ref-pick">Выбрать файл</button>
+          <button type="button" class="secondary" id="ref-clear">Очистить</button>
+        </div>
+      </section>
+
+      <section class="media-pane" id="result-pane">
+        <h2>Результат</h2>
+        <p class="muted hint">Сюда попадает получившееся фото, видео или звук.</p>
+        <div class="drop" id="result-drop">
+          <div class="empty" id="result-empty">Пока пусто.</div>
+        </div>
+        <div class="meta" id="result-meta"></div>
+        <pre id="out">Пока пусто.</pre>
+        <div class="actions">
+          <button type="button" id="result-to-ref">Сделать референсом</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <button type="button" id="helper-toggle">Помощь с промптом</button>
+  <aside id="helper" class="card">
+    <h2>Окно помощи</h2>
+    <p class="muted hint">Опишите идею своими словами. Локальная модель соберёт промпт и негативный запрос.</p>
+    <label>Для чего промпт</label>
+    <select id="helper-kind">
+      <option value="photo">Фото</option>
+      <option value="img2img">Перерисовка фото</option>
+      <option value="video">Короткий ролик</option>
+      <option value="improve">Улучшить текущий промпт</option>
+    </select>
+    <label>Идея или уточнение</label>
+    <textarea id="helper-idea" placeholder="рыжий кот на подоконнике вечером, плёночное фото"></textarea>
+    <label>Текущий промпт (необязательно)</label>
+    <textarea id="helper-current" placeholder="можно вставить уже написанный запрос"></textarea>
+    <div class="actions">
+      <button type="button" id="helper-make">Составить промпт</button>
+      <button type="button" class="secondary" id="helper-close">Закрыть</button>
+    </div>
+    <div id="chat-log" class="hint" style="margin-top:12px;">Пока нет ответа.</div>
+    <label>Готовый промпт</label>
+    <textarea id="prompt-out"></textarea>
+    <label>Негативный промпт</label>
+    <input id="negative-out" type="text" />
+    <div class="actions">
+      <button type="button" id="insert-photo">Вставить в фото</button>
+      <button type="button" id="insert-img2img">Вставить в перерисовку</button>
+      <button type="button" id="insert-video">Вставить в видео</button>
+      <button type="button" class="secondary" id="copy-prompt">Скопировать</button>
+    </div>
+  </aside>
+
+  <script src="/static/controls.js"></script>
+  <script src="/static/agent-chat.js"></script>
+  <script>
+    const out = document.getElementById("out");
+    const helper = document.getElementById("helper");
+    const helperKind = document.getElementById("helper-kind");
+    const helperIdea = document.getElementById("helper-idea");
+    const helperCurrent = document.getElementById("helper-current");
+    const promptOut = document.getElementById("prompt-out");
+    const negativeOut = document.getElementById("negative-out");
+    const chatLog = document.getElementById("chat-log");
+    const pageChatLog = document.getElementById("page-chat-log");
+    const refDrop = document.getElementById("ref-drop");
+    const resultDrop = document.getElementById("result-drop");
+    const refMeta = document.getElementById("ref-meta");
+    const resultMeta = document.getElementById("result-meta");
+    const refInput = document.getElementById("ref-input");
+    let chatHistory = [];
+    let currentReferenceFile = null;
+    let currentReference = null;
+    let currentResult = null;
+
+    function showTab(name) {
+      const tab = name || "analyze";
+      document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === tab));
+      document.body.classList.toggle("chat-tab", tab === "chat");
+      const url = new URL(location.href);
+      if (tab === "chat") url.searchParams.set("tab", "chat");
+      else url.searchParams.delete("tab");
+      history.replaceState(null, "", url.pathname + url.search);
+      if (tab === "chat") {
+        const box = document.getElementById("agent-message");
+        if (box) box.focus();
+      }
+    }
+    window.LocalMediaShowTab = showTab;
+
+    document.querySelectorAll("nav button").forEach((btn) => {
+      btn.addEventListener("click", () => showTab(btn.dataset.tab));
+    });
+
+    const startTab = new URLSearchParams(location.search).get("tab") || (location.hash === "#chat" ? "chat" : "");
+    if (startTab) showTab(startTab);
+
+    function mediaKind(name, mime) {
+      const n = (name || "").toLowerCase();
+      const m = (mime || "").toLowerCase();
+      if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|tiff?|heic)$/.test(n)) return "image";
+      if (m.startsWith("video/") || /\.(mp4|webm|mov|mkv|avi|m4v)$/.test(n)) return "video";
+      if (m.startsWith("audio/") || /\.(wav|mp3|m4a|aac|flac|ogg)$/.test(n)) return "audio";
+      return "file";
+    }
+
+    function renderMedia(container, emptyId, item) {
+      container.querySelectorAll("img,video,audio").forEach((el) => el.remove());
+      const empty = document.getElementById(emptyId);
+      if (!item || !item.url) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+      const kind = item.kind || mediaKind(item.name || item.path || item.url, item.mime);
+      if (kind === "image") {
+        const img = document.createElement("img");
+        img.src = item.url;
+        container.appendChild(img);
+      } else if (kind === "video") {
+        const video = document.createElement("video");
+        video.src = item.url;
+        video.controls = true;
+        container.appendChild(video);
+      } else if (kind === "audio") {
+        const audio = document.createElement("audio");
+        audio.src = item.url;
+        audio.controls = true;
+        container.appendChild(audio);
+      } else {
+        empty.style.display = "block";
+        empty.textContent = item.name || item.path || "Файл загружен";
+      }
+    }
+
+    function setReferenceView(item, file) {
+      currentReference = item;
+      if (file) currentReferenceFile = file;
+      renderMedia(refDrop, "ref-empty", item);
+      refMeta.textContent = item ? (item.name || item.path || "") : "";
+    }
+
+    function setResultView(item, text) {
+      currentResult = item;
+      renderMedia(resultDrop, "result-empty", item);
+      resultMeta.textContent = item ? (item.path || item.name || "") : "";
+      if (text !== undefined) out.textContent = text;
+    }
+
+    async function uploadReference(file) {
+      const localUrl = URL.createObjectURL(file);
+      setReferenceView({ url: localUrl, name: file.name, mime: file.type, kind: mediaKind(file.name, file.type) }, file);
+      const data = new FormData();
+      data.set("file", file);
+      const res = await fetch("/api/reference", { method: "POST", body: data });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || "Не удалось сохранить референс");
+      setReferenceView(json.result, file);
+    }
+
+    function bindDrop(el, onFiles) {
+      el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("drag"); });
+      el.addEventListener("dragleave", () => el.classList.remove("drag"));
+      el.addEventListener("drop", (e) => {
+        e.preventDefault();
+        el.classList.remove("drag");
+        if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+      });
+    }
+
+    bindDrop(refDrop, (files) => uploadReference(files[0]).catch((err) => {
+      out.classList.add("err");
+      out.textContent = String(err.message || err);
+    }));
+    refDrop.addEventListener("click", () => refInput.click());
+    document.getElementById("ref-pick").addEventListener("click", () => refInput.click());
+    refInput.addEventListener("change", () => {
+      if (refInput.files[0]) uploadReference(refInput.files[0]).catch((err) => {
+        out.classList.add("err");
+        out.textContent = String(err.message || err);
+      });
+    });
+    document.getElementById("ref-clear").addEventListener("click", () => {
+      currentReferenceFile = null;
+      currentReference = null;
+      refInput.value = "";
+      setReferenceView(null);
+    });
+
+    document.querySelectorAll("input[type=file]").forEach((input) => {
+      if (input.id === "ref-input" || input.id === "agent-picker") return;
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (file) uploadReference(file).catch(() => {});
+      });
+    });
+
+    function resultFromPayload(result) {
+      if (!result || typeof result !== "object") return null;
+      if (result.url) return result;
+      if (Array.isArray(result.frames) && result.frames[0]) {
+        const frame = result.frames[0];
+        if (typeof frame === "string") return { url: frame, path: frame, kind: "image" };
+        return { url: frame.url, path: frame.frame || frame.path, kind: "image" };
+      }
+      return null;
+    }
+
+    document.querySelectorAll("form[data-api]").forEach((form) => {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        out.textContent = "Считаю локально, подождите…";
+        out.classList.remove("err");
+        const data = new FormData(form);
+        const fileInput = form.querySelector('input[type=file][name="file"]');
+        if (fileInput && (!fileInput.files || !fileInput.files.length) && currentReferenceFile) {
+          data.set("file", currentReferenceFile);
+        }
+        try {
+          const res = await fetch(form.dataset.api, { method: "POST", body: data });
+          const json = await res.json();
+          if (!json.ok) throw new Error(json.error || "Ошибка");
+          const result = json.result;
+          const text = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+          setResultView(resultFromPayload(result), text);
+        } catch (err) {
+          out.classList.add("err");
+          out.textContent = String(err.message || err);
+        }
+      });
+    });
+
+    document.getElementById("result-to-ref").addEventListener("click", async () => {
+      if (!currentResult || !currentResult.url) return;
+      try {
+        const blob = await fetch(currentResult.url).then((r) => r.blob());
+        const name = (currentResult.path || "result").split("/").pop();
+        const file = new File([blob], name, { type: blob.type });
+        await uploadReference(file);
+      } catch (err) {
+        out.classList.add("err");
+        out.textContent = String(err.message || err);
+      }
+    });
+
+    function openHelper(kind) {
+      helper.classList.add("open");
+      if (kind) helperKind.value = kind;
+      const map = { photo: "#form-generate", img2img: "#form-img2img", video: "#form-video" };
+      const form = document.querySelector(map[helperKind.value] || "#form-generate");
+      if (form) {
+        const current = form.querySelector("[name=prompt]");
+        if (current && current.value) helperCurrent.value = current.value;
+      }
+      helperIdea.focus();
+    }
+
+    document.getElementById("helper-toggle").addEventListener("click", () => {
+      helper.classList.toggle("open");
+    });
+    document.getElementById("helper-close").addEventListener("click", () => helper.classList.remove("open"));
+    document.querySelectorAll(".open-helper").forEach((btn) => {
+      btn.addEventListener("click", () => openHelper(btn.dataset.kind));
+    });
+
+    function renderChat(target) {
+      if (!chatHistory.length) {
+        target.textContent = "Чат пока пуст.";
+        return;
+      }
+      target.innerHTML = chatHistory.map((item) => {
+        const who = item.role === "user" ? "Вы" : "Модель";
+        return `<p><strong>${who}:</strong> ${item.content.replace(/</g, "&lt;")}</p>`;
+      }).join("");
+      target.scrollTop = target.scrollHeight;
+    }
+
+    async function postJson(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || "Ошибка");
+      return json.result;
+    }
+
+    document.getElementById("helper-make").addEventListener("click", async () => {
+      chatLog.textContent = "Модель думает локально, подождите…";
+      try {
+        const result = await postJson("/api/prompt-help", {
+          idea: helperIdea.value,
+          kind: helperKind.value,
+          current: helperCurrent.value,
+          history: chatHistory.slice(-6),
+        });
+        promptOut.value = result.prompt || "";
+        negativeOut.value = result.negative || "";
+        chatHistory.push({ role: "user", content: helperIdea.value || helperCurrent.value });
+        chatHistory.push({ role: "assistant", content: result.raw || result.prompt });
+        chatLog.innerHTML = `<p>${(result.note || "Промпт готов.").replace(/</g, "&lt;")}</p>`;
+        renderChat(pageChatLog);
+        out.classList.remove("err");
+        out.textContent = result.prompt || result.raw;
+      } catch (err) {
+        chatLog.textContent = String(err.message || err);
+      }
+    });
+
+    function insertPrompt(formSelector, tab) {
+      const form = document.querySelector(formSelector);
+      if (!form) return;
+      const prompt = form.querySelector("[name=prompt]");
+      const negative = form.querySelector("[name=negative]");
+      if (prompt) prompt.value = promptOut.value;
+      if (negative) negative.value = negativeOut.value;
+      showTab(tab);
+      helper.classList.remove("open");
+    }
+
+    document.getElementById("insert-photo").addEventListener("click", () => insertPrompt("#form-generate", "generate"));
+    document.getElementById("insert-img2img").addEventListener("click", () => insertPrompt("#form-img2img", "generate"));
+    document.getElementById("insert-video").addEventListener("click", () => insertPrompt("#form-video", "video"));
+    document.getElementById("copy-prompt").addEventListener("click", async () => {
+      const text = `PROMPT: ${promptOut.value}\nNEGATIVE: ${negativeOut.value}`;
+      try { await navigator.clipboard.writeText(text); } catch (err) { out.textContent = text; }
+    });
+
+    document.getElementById("chat-send").addEventListener("click", async () => {
+      const message = document.getElementById("chat-message").value.trim();
+      if (!message) return;
+      pageChatLog.textContent = "Модель думает локально, подождите…";
+      try {
+        const result = await postJson("/api/chat", { message, history: chatHistory.slice(-8) });
+        chatHistory.push({ role: "user", content: message });
+        chatHistory.push({ role: "assistant", content: result.text });
+        document.getElementById("chat-message").value = "";
+        renderChat(pageChatLog);
+        out.classList.remove("err");
+        out.textContent = result.text;
+      } catch (err) {
+        pageChatLog.textContent = String(err.message || err);
+      }
+    });
+
+    document.getElementById("chat-clear").addEventListener("click", () => {
+      chatHistory = [];
+      renderChat(pageChatLog);
+    });
+
+    if (window.LocalMediaControls) {
+      window.LocalMediaControls.bindControls(["text", "vision", "image", "whisper"]);
+    }
+  </script>
+</body>
+</html>

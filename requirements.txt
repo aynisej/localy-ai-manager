@@ -1,0 +1,10 @@
+mlx-vlm
+mlx-whisper
+flask
+pillow
+huggingface_hub
+diffusers
+accelerate
+safetensors
+numpy
+peft

@@ -1,0 +1,51 @@
+# Python / local runtime
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# Models, caches, generated media, uploads
+cache/
+output/
+uploads/
+*.safetensors
+*.gguf
+*.bin
+*.npz
+*.mlmodel
+loras/media/*
+loras/text/*
+!loras/media/README.txt
+!loras/text/README.txt
+!loras/README.txt
+
+# Disk image and local data
+*.sparsebundle
+*.sparseimage
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Cookie dumps and user files
+*cookies*.txt
+*cookies*.json
+agent_workspace/*
+!agent_workspace/README.txt
+
+# Learned skills stay local
+agent_skills/*
+!agent_skills/README.txt
+
+# Build products (the .dmg is published as a GitHub Release asset)
+Local Media AI.app/
+dist/
+*.dmg
+
+# macOS / FAT32 junk
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
